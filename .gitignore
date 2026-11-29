@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.data/
+.npm-cache/
+.venv/
+.pytest_cache/
+__pycache__/
+playwright-report/
+test-results/
+*.log
+output/
+*.tsbuildinfo
+next-env.d.ts
+assessment.docx

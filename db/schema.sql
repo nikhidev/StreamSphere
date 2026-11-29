@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,name text NOT NULL,role text NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,account text NOT NULL REFERENCES accounts,expires timestamptz NOT NULL,password_verified boolean NOT NULL DEFAULT false);
+CREATE TABLE IF NOT EXISTS subscriptions(account text PRIMARY KEY REFERENCES accounts,state text NOT NULL CHECK(state IN ('active','cancelled','expired')),until_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS titles(id text PRIMARY KEY,name text NOT NULL,genre text NOT NULL,summary text NOT NULL,year int NOT NULL,poster text NOT NULL,tier text NOT NULL CHECK(tier IN ('free','plus')),visibility text NOT NULL CHECK(visibility IN ('draft','published')),asset_id uuid);
+CREATE TABLE IF NOT EXISTS assets(id uuid PRIMARY KEY,title text NOT NULL REFERENCES titles,mime text NOT NULL,source_key text NOT NULL UNIQUE,created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS renditions(asset uuid PRIMARY KEY REFERENCES assets,media_key text NOT NULL UNIQUE,thumbnail_key text,seconds double precision NOT NULL CHECK(seconds>0),width int NOT NULL CHECK(width>0),height int NOT NULL CHECK(height>0));
+CREATE TABLE IF NOT EXISTS jobs(asset uuid PRIMARY KEY REFERENCES assets,state text NOT NULL CHECK(state IN ('queued','processing','ready','failed')),attempts int NOT NULL DEFAULT 0,lease_until timestamptz,worker uuid,error text,updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS devices(account text NOT NULL REFERENCES accounts,id uuid NOT NULL,last_seen timestamptz DEFAULT now(),PRIMARY KEY(account,id));
+CREATE TABLE IF NOT EXISTS play_sessions(id uuid PRIMARY KEY,account text NOT NULL REFERENCES accounts,title text NOT NULL REFERENCES titles,asset uuid NOT NULL REFERENCES assets,device uuid NOT NULL,expires timestamptz NOT NULL,login_token text NOT NULL,revoked boolean NOT NULL DEFAULT false,FOREIGN KEY(account,device) REFERENCES devices(account,id));
+CREATE TABLE IF NOT EXISTS progress(account text NOT NULL REFERENCES accounts,title text NOT NULL REFERENCES titles,seconds double precision NOT NULL CHECK(seconds>=0),updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(account,title));
+CREATE TABLE IF NOT EXISTS playlist(account text NOT NULL REFERENCES accounts,title text NOT NULL REFERENCES titles,added_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(account,title));
+CREATE TABLE IF NOT EXISTS sandbox_events(id uuid PRIMARY KEY,account text NOT NULL REFERENCES accounts,plan text NOT NULL CHECK(plan IN ('activate','cancel')),created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS catalog_visibility ON titles(visibility,genre,name);
+CREATE INDEX IF NOT EXISTS play_account_expiry ON play_sessions(account,expires) WHERE NOT revoked;
+CREATE INDEX IF NOT EXISTS jobs_ready ON jobs(state,updated_at);
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS checksum text;
+CREATE UNIQUE INDEX IF NOT EXISTS asset_upload_checksum ON assets(title,checksum) WHERE checksum IS NOT NULL;
