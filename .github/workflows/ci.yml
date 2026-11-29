@@ -1,0 +1,43 @@
+name: StreamSphere verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streamsphere
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: streamsphere
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U streamsphere" --health-interval 5s --health-timeout 4s --health-retries 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://streamsphere:test-only@127.0.0.1:5432/streamsphere
+      - run: pip install -r services/processing/requirements.txt
+      - run: python -m pytest -q services/processing
+      - run: |
+          SERVICE_KEY=ci-processing-key python -m uvicorn main:app --app-dir services/processing --host 127.0.0.1 --port 4469 &
+          trap 'kill $!' EXIT
+          for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:4469/health && break; sleep 1; done
+          PROCESSING_URL=http://127.0.0.1:4469 SERVICE_KEY=ci-processing-key npm run test:pipeline
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: docker build -t streamsphere:ci .
+      - run: docker build -t streamsphere-processing:ci services/processing

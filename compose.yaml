@@ -1,0 +1,70 @@
+x-connection: &connection postgresql://streamsphere:${DB_PASSWORD:?Set DB_PASSWORD}@db:5432/streamsphere
+services:
+  web:
+    build: .
+    environment:
+      DATABASE_URL: *connection
+      ACCOUNT_PASSWORDS: ${ACCOUNT_PASSWORDS:?Set ACCOUNT_PASSWORDS}
+      PLAYBACK_KEY: ${PLAYBACK_KEY:?Set PLAYBACK_KEY}
+      SERVICE_KEY: ${SERVICE_KEY:?Set SERVICE_KEY}
+      PROCESSING_URL: http://processing:8000
+      MEDIA_ROOT: /data/media
+      HOST: 0.0.0.0
+      COOKIE_SECURE: "${COOKIE_SECURE:-0}"
+      REQUEST_LOGS: "1"
+    ports:
+      - "127.0.0.1:4468:4468"
+    depends_on:
+      db:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    volumes:
+      - media:/data/media
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4468/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: streamsphere
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: streamsphere
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U streamsphere -d streamsphere"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  processing:
+    build: services/processing
+    environment:
+      SERVICE_KEY: ${SERVICE_KEY:?Set SERVICE_KEY}
+      MEDIA_ROOT: /data/media
+    volumes:
+      - media:/data/media
+    mem_limit: 768m
+    cpus: 2
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  worker:
+    build: .
+    command: ["node","server/worker.mjs"]
+    environment:
+      DATABASE_URL: *connection
+      PROCESSING_URL: http://processing:8000
+      SERVICE_KEY: ${SERVICE_KEY:?Set SERVICE_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+      processing:
+        condition: service_healthy
+volumes:
+  database:
+  media:

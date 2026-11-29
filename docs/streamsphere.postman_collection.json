@@ -1,0 +1,323 @@
+{
+  "info": {
+    "name": "StreamSphere API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4468/api/v1"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": "blue"
+    },
+    {
+      "key": "titleId",
+      "value": "local-test"
+    },
+    {
+      "key": "playbackId",
+      "value": ""
+    },
+    {
+      "key": "streamUrl",
+      "value": ""
+    },
+    {
+      "key": "assetId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Liveness",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Readiness",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ready"
+      }
+    },
+    {
+      "name": "HTTP request counters",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/metrics"
+      }
+    },
+    {
+      "name": "Browse released titles",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog"
+      }
+    },
+    {
+      "name": "Read released title",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog/{{id}}"
+      }
+    },
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account\": \"viewer\",\n  \"password\": \"{{password}}\",\n  \"role\": \"viewer\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Current account",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "Rotate session",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/refresh"
+      }
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "Watch history and saved list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/library"
+      }
+    },
+    {
+      "name": "Save or remove title",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/playlist/{{id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"saved\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Authorize playback",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/playback",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"blue\",\n  \"device\": \"{{$guid}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) { const data = pm.response.json().data; pm.collectionVariables.set('playbackId',data.id); pm.collectionVariables.set('streamUrl',pm.collectionVariables.get('baseUrl').replace(/\\/api\\/v1$/,'')+data.url); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized media bytes",
+      "request": {
+        "method": "GET",
+        "url": "{{streamUrl}}",
+        "header": [
+          {
+            "key": "Range",
+            "value": "bytes=0-63"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Close playback",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/playback/{{playbackId}}"
+      }
+    },
+    {
+      "name": "Save playback position",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/playback/{{playbackId}}/progress",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"seconds\": 2.5\n}"
+        }
+      }
+    },
+    {
+      "name": "Read subscription",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/subscription"
+      }
+    },
+    {
+      "name": "Apply simulated subscription event",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/subscription/sandbox",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reference\": \"{{$guid}}\",\n  \"plan\": \"activate\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Read viewer subscription states",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/support/subscriptions"
+      }
+    },
+    {
+      "name": "Personalized catalog results",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/recommendations"
+      }
+    },
+    {
+      "name": "Read studio titles",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/titles"
+      }
+    },
+    {
+      "name": "Create draft metadata",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/admin/titles",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"local-test\",\n  \"name\": \"Local Test\",\n  \"genre\": \"Nature\",\n  \"summary\": \"A sample release for pipeline verification.\",\n  \"year\": 2026,\n  \"tier\": \"free\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Upload test video",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/admin/titles/{{titleId}}/asset",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "video/mp4"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {
+            "src": null
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) pm.collectionVariables.set('assetId',pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect processing jobs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/jobs"
+      }
+    },
+    {
+      "name": "Retry a failed job",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/admin/jobs/{{assetId}}/retry"
+      }
+    },
+    {
+      "name": "Publish a processed rendition",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/admin/titles/{{titleId}}/publish",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"asset\": \"{{assetId}}\"\n}"
+        }
+      }
+    }
+  ]
+}
