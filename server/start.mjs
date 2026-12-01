@@ -10,7 +10,7 @@ const playKey=process.env.PLAYBACK_KEY;
 const db=await connect({url:process.env.DATABASE_URL,path:process.env.STREAMSPHERE_EPHEMERAL==='1'?undefined:'.data/streamsphere'});
 const app=express();
 app.disable('x-powered-by');
-app.use('/api/v1',apiFor(db,{playKey,passwords,secure:process.env.COOKIE_SECURE==='1'}));
+app.use('/api/v1',apiFor(db,{playKey,passwords,registrationEnabled:!!process.env.DATABASE_URL||(['127.0.0.1','localhost','::1'].includes(host)&&process.env.STREAMSPHERE_EPHEMERAL!=='1'),secure:process.env.COOKIE_SECURE==='1'}));
 const ui=next({dev:!process.argv.includes('--production'),hostname:host,port,webpack:true});
 await ui.prepare();
 const handle=ui.getRequestHandler();

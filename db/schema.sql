@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,name text NOT NULL,role text NOT NULL);
+CREATE TABLE IF NOT EXISTS public_credentials(account text PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, salt text NOT NULL, password_hash text NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,account text NOT NULL REFERENCES accounts,expires timestamptz NOT NULL,password_verified boolean NOT NULL DEFAULT false);
 CREATE TABLE IF NOT EXISTS subscriptions(account text PRIMARY KEY REFERENCES accounts,state text NOT NULL CHECK(state IN ('active','cancelled','expired')),until_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS titles(id text PRIMARY KEY,name text NOT NULL,genre text NOT NULL,summary text NOT NULL,year int NOT NULL,poster text NOT NULL,tier text NOT NULL CHECK(tier IN ('free','plus')),visibility text NOT NULL CHECK(visibility IN ('draft','published')),asset_id uuid);

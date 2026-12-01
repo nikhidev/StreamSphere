@@ -1,4 +1,6 @@
 'use client';
+
+import {PublicSignup} from './public-signup';
 import {FormEvent,useRef,useState} from 'react';
 import {QueryClient,QueryClientProvider,useQuery,useQueryClient} from '@tanstack/react-query';
 import {z} from 'zod';
@@ -50,6 +52,7 @@ function Workspace(){
   const [playError,setPlayError]=useState('');
   const video=useRef<HTMLVideoElement|null>(null);
   const savedPosition=useRef(-3);
+  const config=useQuery({queryKey:['config'],queryFn:()=>api<{registrationEnabled:boolean}>('/config')}).data;
   const user=useQuery({queryKey:['me'],queryFn:()=>api<Account>('/auth/me').catch(()=>null)}).data;
   const visible=user?navs[user.role]||['Discover']:['Discover'] as Nav[];
   const active=nav&&visible.includes(nav)?nav:visible[0];
@@ -163,7 +166,11 @@ function Workspace(){
   </Dialog>}
   {accountModal&&<Dialog title={user?'Your account':'Sign in to StreamSphere'} close={()=>setAccountModal(false)}>
     {message}
-    {user?<><p>{user.name} · {roles.find(([key])=>key===user.role)?.[1]}</p><button className="ghost" onClick={()=>void run(async()=>{await api('/auth/logout','POST');cache.setQueryData(['me'],null);setNav(null);setDetail(null);setAccountModal(false);return 'Signed out.';})}>Sign out</button></>:
+    {!user&&config?.registrationEnabled&&<PublicSignup busy={busy} submit={event=>submit(event,async form=>{
+        const next=await api<Account>('/auth/register','POST',{account:form.get('account'),name:form.get('name'),password:form.get('password')});
+        cache.setQueryData(['me'],next);setNav(navs[next.role][0]);setAccountModal(false);return 'Signed in as '+next.name+'.';
+      })}/>}
+      {user?<><p>{user.name} · {roles.find(([key])=>key===user.role)?.[1]}</p><button className="ghost" onClick={()=>void run(async()=>{await api('/auth/logout','POST');cache.setQueryData(['me'],null);setNav(null);setDetail(null);setAccountModal(false);return 'Signed out.';})}>Sign out</button></>:
     <form onSubmit={event=>submit(event,async form=>{
       const data=loginSchema.parse({account:form.get('account'),password:form.get('password')});
       const next=await api<Account>('/auth/login','POST',{...data,account:data.account.toLowerCase(),role});
